@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>写作工具 · 支持插件</title>
+    <!-- Font Awesome 6 (免费图标库) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+    <style>
+        /* ========== 全局重置 & 基础 ========== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'PingFang SC', Roboto, 'Helvetica Neue', sans-serif;
+            background: #f0f2f5;
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* ========== 左侧面板 ========== */
+        .sidebar {
+            width: 270px;
+            min-width: 270px;
+            background: #2b2d3a;
+            color: #e8eaed;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+            box-shadow: 2px 0 12px rgba(0, 0, 0, 0.3);
+            z-index: 10;
+            transition: width 0.25s ease;
+        }
+
+        .sidebar-header {
+            padding: 18px 16px 14px 16px;
+            border-bottom: 1px solid #3e4050;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: #222433;
+        }
+
+        .sidebar-header .app-title {
+            font-size: 18px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            letter-spacing: 0.5px;
+        }
+        .sidebar-header .app-title i {
+            color: #4fc3f7;
+            font-size: 22px;
+        }
+        .sidebar-header .app-title span {
+            background: linear-gradient(135deg, #4fc3f7, #81c784);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* 字体 / 字号 选择行 */
+        .font-controls {
+            display: flex;
+            gap: 8px;
+            margin-top: 2px;
+        }
+        .font-controls select {
+            flex: 1;
+            padding: 5px 4px;
+            border-radius: 6px;
+            border: 1px solid #4a4d5e;
+            background: #1e1f2b;
+            color: #e8eaed;
+            font-size: 13px;
+            outline: none;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .font-controls select:hover {
+            border-color: #6a6f8a;
+        }
+        .font-controls select option {
+            background: #2b2d3a;
+        }
+
+        /* 滚动区域 */
+        .sidebar-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 6px 6px 12px 6px;
+        }
+        .sidebar-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .sidebar-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .sidebar-scroll::-webkit-scrollbar-thumb {
+            background: #4a4d5e;
+            border-radius: 10px;
+        }
+
+        /* 功能分组 */
+        .tool-group {
+            margin-bottom: 4px;
+        }
+        .tool-group .group-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: #8e92a8;
+            padding: 10px 10px 4px 10px;
+            font-weight: 600;
+        }
+        .tool-group .group-items {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2px;
+            padding: 0 4px;
+        }
+
+        /* 按钮样式 */
+        .tool-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 52px;
+            height: 52px;
+            border-radius: 8px;
+            border: none;
+            background: transparent;
+            color: #c8cad6;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            gap: 2px;
+            position: relative;
+            padding: 4px 0;
+        }
+        .tool-btn i {
+            font-size: 18px;
+            line-height: 1.2;
+        }
+        .tool-btn .label {
+            font-size: 10px;
+            opacity: 0.8;
+            line-height: 1.1;
+            text-align: center;
+            max-width: 48px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .tool-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #ffffff;
+        }
+        .tool-btn:active {
+            transform: scale(0.94);
+        }
+        .tool-btn.active {
+            background: rgba(79, 195, 247, 0.20);
+            color: #4fc3f7;
+            box-shadow: 0 0 0 1px rgba(79, 195, 247, 0.25);
+        }
+        .tool-btn.active i {
+            color: #4fc3f7;
+        }
+
+        /* 颜色按钮特殊 */
+        .color-picker-wrapper {
+            position: relative;
+            width: 52px;
+            height: 52px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.15s;
+            gap: 2px;
+            color: #c8cad6;
+        }
+        .color-picker-wrapper:hover {
+            background: rgba(255, 255, 255, 0.08);
+        }
+        .color-picker-wrapper input[type="color"] {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+        .color-picker-wrapper i {
+            font-size: 18px;
+        }
+        .color-picker-wrapper .label {
+            font-size: 10px;
+            opacity: 0.8;
+            line-height: 1.1;
+            text-align: center;
+        }
+        .color-picker-wrapper .color-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(255, 255, 255, 0.25);
+            display: inline-block;
+            margin-top: 0px;
+            flex-shrink: 0;
+        }
+
+        /* 分隔线 */
+        .divider {
+            height: 1px;
+            background: #3e4050;
+            margin: 6px 12px;
+        }
+
+        /* 底部状态 */
+        .sidebar-footer {
+            padding: 10px 16px;
+            border-top: 1px solid #3e4050;
+            font-size: 12px;
+            color: #8e92a8;
+            display: flex;
+            justify-content: space-between;
+            background: #222433;
+            flex-shrink: 0;
+        }
+        .sidebar-footer .word-count i {
+            margin-right: 4px;
+        }
+
+        /* ========== 右侧编辑区 ========== */
+        .editor-wrap {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            background: #e9ebf0;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        .editor-container {
+            flex: 1;
+            background: #ffffff;
+            border-radius: 14px;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid rgba(0, 0, 0, 0.04);
+        }
+
+        /* 编辑器工具栏（顶部小快捷栏） */
+        .editor-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            background: #f8f9fc;
+            border-bottom: 1px solid #e2e6ed;
+            flex-wrap: wrap;
+            flex-shrink: 0;
+        }
+        .editor-toolbar .sep {
+            width: 1px;
+            height: 26px;
+            background: #d5d9e4;
+            margin: 0 4px;
+        }
+        .editor-toolbar .tb-btn {
+            width: 32px;
+            height: 32px;
+            border: none;
+            background: transparent;
+            border-radius: 6px;
+            color: #3d4050;
+            font-size: 15px;
+            cursor: pointer;
+            transition: 0.15s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .editor-toolbar .tb-btn:hover {
+            background: #e8ebf2;
+        }
+        .editor-toolbar .tb-btn.active {
+            background: #d0d8e8;
+            color: #1a237e;
+        }
+
+        /* 编辑区域 */
+        .editor-content {
+            flex: 1;
+            padding: 28px 40px;
+            outline: none;
+            overflow-y: auto;
+            font-size: 16px;
+            line-height: 1.7;
+            color: #1e1f2b;
+            background: #ffffff;
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            min-height: 300px;
+        }
+        .editor-content:focus {
+            box-shadow: inset 0 0 0 1px rgba(79, 195, 247, 0.2);
+        }
+        .editor-content img {
+            max-width: 100%;
+            border-radius: 6px;
+        }
+        .editor-content table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 10px 0;
+        }
+        .editor-content table td,
+        .editor-content table th {
+            border: 1px solid #c0c4d0;
+            padding: 6px 12px;
+        }
+        .editor-content table th {
+            background: #f0f2f7;
+        }
+        .editor-content blockquote {
+            border-left: 4px solid #4fc3f7;
+            padding-left: 16px;
+            margin: 10px 0;
+            color: #4a4d5e;
+        }
+        .editor-content a {
+            color: #1a73e8;
+            text-decoration: underline;
+        }
+        .editor-content ul,
+        .editor-content ol {
+            padding-left: 28px;
+        }
+
+        /* ========== 模态框 (查找替换) ========== */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(3px);
+            z-index: 999;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-overlay.open {
+            display: flex;
+        }
+        .modal-box {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 28px 32px;
+            max-width: 440px;
+            width: 90%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+            animation: modalIn 0.2s ease;
+        }
+        @keyframes modalIn {
+            from {
+                opacity: 0;
+                transform: scale(0.94) translateY(12px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+        .modal-box h3 {
+            font-size: 18px;
+            margin-bottom: 16px;
+            color: #1e1f2b;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .modal-box h3 i {
+            color: #4fc3f7;
+        }
+        .modal-box .field {
+            margin-bottom: 12px;
+        }
+        .modal-box .field label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: #3d4050;
+            margin-bottom: 4px;
+        }
+        .modal-box .field input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #d5d9e4;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+            transition: 0.2s;
+        }
+        .modal-box .field input:focus {
+            border-color: #4fc3f7;
+            box-shadow: 0 0 0 3px rgba(79, 195, 247, 0.15);
+        }
+        .modal-box .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 18px;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+        }
+        .modal-box .actions button {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: 0.15s;
+        }
+        .modal-box .actions .btn-primary {
+            background: #1a73e8;
+            color: #fff;
+        }
+        .modal-box .actions .btn-primary:hover {
+            background: #1557b0;
+        }
+        .modal-box .actions .btn-secondary {
+            background: #e8ebf2;
+            color: #3d4050;
+        }
+        .modal-box .actions .btn-secondary:hover {
+            background: #d5d9e4;
+        }
+        .modal-box .actions .btn-danger {
+            background: #e74c3c;
+            color: #fff;
+        }
+        .modal-box .actions .btn-danger:hover {
+            background: #c0392b;
+        }
+
+        /* ========== 响应式 ========== */
+        @media (max-width: 820px) {
+            .sidebar {
+                width: 220px;
+                min-width: 220px;
+            }
+            .tool-btn {
+                width: 44px;
+                height: 44px;
+            }
+            .tool-btn i {
+                font-size: 15px;
+            }
+            .tool-btn .label {
+                font-size: 9px;
+            }
+            .color-picker-wrapper {
+                width: 44px;
+                height: 44px;
+            }
+            .editor-content {
+                padding: 18px 22px;
+            }
+        }
+        @media (max-width: 640px) {
+            .sidebar {
+                width: 60px;
+                min-width: 60px;
+            }
+            .sidebar-header .app-title span {
+                display: none;
+            }
+            .sidebar-header .app-title {
+                justify-content: center;
+                font-size: 20px;
+            }
+            .font-controls {
+                display: none;
+            }
+            .tool-btn .label {
+                display: none;
+            }
+            .tool-btn {
+                width: 48px;
+                height: 48px;
+            }
+            .tool-btn i {
+                font-size: 20px;
+            }
+            .color-picker-wrapper {
+                width: 48px;
+                height: 48px;
+            }
+            .color-picker-wrapper .label {
+                display: none;
+            }
+            .color-picker-wrapper .color-dot {
+                width: 16px;
+                height: 16px;
+            }
+            .group-title {
+                text-align: center;
+                font-size: 10px !important;
+                padding: 8px 0 2px 0 !important;
+            }
+            .sidebar-footer {
+                font-size: 10px;
+                flex-direction: column;
+                align-items: center;
+                gap: 4px;
+                padding: 8px;
+            }
+            .editor-content {
+                padding: 14px 16px;
+            }
+            .editor-toolbar {
+                padding: 4px 8px;
+                gap: 2px;
+            }
+            .editor-toolbar .tb-btn {
+                width: 28px;
+                height: 28px;
+                font-size: 13px;
+            }
+        }
+
+        /* ========== 滚动条美化 (编辑器) ========== */
+        .editor-content::-webkit-scrollbar {
+            width: 6px;
+        }
+        .editor-content::-webkit-scrollbar-track {
+            background: #f1f3f7;
+        }
+        .editor-content::-webkit-scrollbar-thumb {
+            background: #c5c9d6;
+            border-radius: 10px;
+        }
+        .editor-content::-webkit-scrollbar-thumb:hover {
+            background: #a8aec0;
+        }
+
+        /* ========== 一些小工具 ========== */
+        .toast-message {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1e1f2b;
+            color: #e8eaed;
+            padding: 10px 26px;
+            border-radius: 30px;
+            font-size: 14px;
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
+            z-index: 9999;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        .toast-message.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== 左侧面板 ===== -->
+    <aside class="sidebar" id="sidebar">
+        <!-- 头部 -->
+        <div class="sidebar-header">
+            <div class="app-title">
+                <i class="fas fa-feather-alt"></i>
+                <span>写作工具</span>
+            </div>
+            <div class="font-controls">
+                <select id="fontFamily" title="字体">
+                    <option value="Segoe UI">Segoe UI</option>
+                    <option value="PingFang SC">PingFang SC</option>
+                    <option value="Microsoft YaHei">微软雅黑</option>
+                    <option value="SimSun">宋体</option>
+                    <option value="SimHei">黑体</option>
+                    <option value="KaiTi">楷体</option>
+                    <option value="Arial">Arial</option>
+                    <option value="Times New Roman">Times New Roman</option>
+                    <option value="Georgia">Georgia</option>
+                </select>
+                <select id="fontSize" title="字号">
+                    <option value="12">12</option>
+                    <option value="14">14</option>
+                    <option value="16" selected>16</option>
+                    <option value="18">18</option>
+                    <option value="20">20</option>
+                    <option value="24">24</option>
+                    <option value="28">28</option>
+                    <option value="32">32</option>
+                    <option value="36">36</option>
+                    <option value="48">48</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- 滚动区域 -->
+        <div class="sidebar-scroll">
+
+            <!-- === 文件 === -->
+            <div class="tool-group">
+                <div class="group-title"><i class="far fa-file-alt" style="margin-right:6px;"></i>文件</div>
+                <div class="group-items">
+                    <button class="tool-btn" data-action="new" title="新建"><i class="far fa-file"></i><span class="label">新建</span></button>
+                    <button class="tool-btn" data-action="open" title="打开"><i class="fas fa-folder-open"></i><span class="label">打开</span></button>
+                    <button class="tool-btn" data-action="save" title="保存"><i class="fas fa-save"></i><span class="label">保存</span></button>
+                    <button class="tool-btn" data-action="export" title="导出HTML"><i class="fas fa-file-export"></i><span class="label">导出</span></button>
+                </div>
+            </div>
+
+            <!-- === 编辑 === -->
+            <div class="tool-group">
+                <div class="group-title"><i class="fas fa-edit" style="margin-right:6px;"></i>编辑</div>
+                <div class="group-items">
+                    <button class="tool-btn" data-action="undo" title="撤销"><i class="fas fa-undo-alt"></i><span class="label">撤销</span></button>
+                    <button class="tool-btn" data-action="redo" title="重做"><i class="fas fa-redo-alt"></i><span class="label">重做</span></button>
+                    <button class="tool-btn" data-action="find" title="查找替换"><i class="fas fa-search"></i><span class="label">查找</span></button>
+                </div>
+            </div>
+
+            <!-- === 字体格式 === -->
+            <div class="tool-group">
+                <div class="group-title"><i class="fas fa-font" style="margin-right:6px;"></i>字体</div>
+                <div class="group-items">
+                    <button class="tool-btn" data-action="bold" title="粗体"><i class="fas fa-bold"></i><span class="label">粗体</span></button>
+                    <button class="tool-btn" data-action="italic" title="斜体"><i class="fas fa-italic"></i><span class="label">斜体</span></button>
+                    <button class="tool-btn" data-action="underline" title="下划线"><i class="fas fa-underline"></i><span class="label">下划线</span></button>
+                    <button class="tool-btn" data-action="strike" title="删除线"><i class="fas fa-strikethrough"></i><span class="label">删除线</span></button>
+                    <button class="tool-btn" data-action="removeFormat" title="清除格式"><i class="fas fa-eraser"></i><span class="label">清除</span></button>
+                </div>
+            </div>
+
+            <!-- === 颜色 === -->
+            <div class="tool-group">
+                <div class="group-title"><i class="fas fa-palette" style="margin-right:6px;"></i>颜色</div>
+                <div class="group-items">
+                    <div class="color-picker-wrapper" title="字体颜色">
+                        <i class="fas fa-font" style="color:#4fc3f7;"></i>
+                        <span class="label">颜色</span>
+                        <span class="color-dot" id="foreColorDot" style="background:#1e1f2b;"></span>
+                        <input type="color" id="foreColorPicker" value="#1e1f2b" />
+                    </div>
+                    <div class="color-picker-wrapper" title="背景颜色">
+                        <i class="fas fa-highlighter" style="color:#ffb74d;"></i>
+                        <span class="label">背景</span>
+                        <span class="color-dot" id="backColorDot" style="background:#ffffff;border-color:#aaa;"></span>
+                        <input type="color" id="backColorPicker" value="#ffffff" />
+                    </div>
+                </div>
+            </div>
+
+            <!-- === 段落 === -->
+            <div class="tool-group">
+                <div class="group-title"><i class="fas fa-align-left" style="margin-right:6px;"></i>段落</div>
+                <div class="group-items">
+                    <button class="tool-btn" data-action="justifyLeft" title="左对齐"><i class="fas fa-align-left"></i><span class="label">左</span></button>
+                    <button class="tool-btn" data-action="justifyCenter" title="居中"><i class="fas fa-align-center"></i><span class="label">中</span></button>
+                    <button class="tool-btn" data-action="justifyRight" title="右对齐"><i class="fas fa-align-right"></i><span class="label">右</span></button>
+                    <button class="tool-btn" data-action="justifyFull" title="两端对齐"><i class="fas fa-align-justify"></i><span class="label">两端</span></button>
+                    <button class="tool-btn" data-action="insertOrderedList" title="有序列表"><i class="fas fa-list-ol"></i><span class="label">有序</span></button>
+                    <button class="tool-btn" data-action="insertUnorderedList" title="无序列表"><i class="fas fa-list-ul"></i><span class="label">无序</span></button>
+                    <button class="tool-btn" data-action="indent" title="增加缩进"><i class="fas fa-indent"></i><span class="label">缩进+</span></button>
+                    <button class="tool-btn" data-action="outdent" title="减少缩进"><i class="fas fa-outdent"></i><span class="label">缩进-</span></button>
+                </div>
+            </div>
+
+            <!-- === 插入 === -->
+            <div class="tool-group">
+                <div class="group-title"><i class="fas fa-plus-circle" style="margin-right:6px;"></i>插入</div>
+                <div class="group-items" id="insertGroupItems">
+                    <button class="tool-btn" data-action="link" title="插入链接"><i class="fas fa-link"></i><span class="label">链接</span></button>
+                    <button class="tool-btn" data-action="image" title="插入图片"><i class="fas fa-image"></i><span class="label">图片</span></button>
+                    <button class="tool-btn" data-action="table" title="插入表格"><i class="fas fa-table"></i><span class="label">表格</span></button>
+                    <button class="tool-btn" data-action="blockquote" title="引用"><i class="fas fa-quote-right"></i><span class="label">引用</span></button>
+                </div>
+            </div>
+
+            <!-- === 视图 === -->
+            <div class="tool-group">
+                <div class="group-title"><i class="fas fa-eye" style="margin-right:6px;"></i>视图</div>
+                <div class="group-items">
+                    <button class="tool-btn" data-action="fullscreen" title="全屏"><i class="fas fa-expand"></i><span class="label">全屏</span></button>
+                    <button class="tool-btn" data-action="print" title="打印"><i class="fas fa-print"></i><span class="label">打印</span></button>
+                </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <!-- === 帮助 / 关于 === -->
+            <div class="tool-group" style="margin-bottom:0;">
+                <div class="group-items" style="padding:0 4px;">
+                    <button class="tool-btn" data-action="about" title="关于" style="width:100%;flex-direction:row;gap:8px;height:38px;justify-content:flex-start;padding-left:12px;border-radius:6px;">
+                        <i class="fas fa-info-circle" style="font-size:16px;"></i>
+                        <span class="label" style="font-size:12px;opacity:0.9;">关于 WPS 轻量版</span>
+                    </button>
+                </div>
+            </div>
+
+        </div><!-- /sidebar-scroll -->
+
+        <!-- 底部 -->
+        <div class="sidebar-footer">
+            <span class="word-count"><i class="far fa-file-alt"></i> <span id="wordCount">0</span> 字</span>
+            <span id="statusText" style="font-size:11px;opacity:0.7;">就绪</span>
+        </div>
+    </aside>
+
+    <!-- ===== 右侧编辑区 ===== -->
+    <main class="editor-wrap">
+        <div class="editor-container">
+            <!-- 顶部快捷工具栏 (辅助) -->
+            <div class="editor-toolbar" id="editorToolbar">
+                <button class="tb-btn" data-action="bold" title="粗体"><i class="fas fa-bold"></i></button>
+                <button class="tb-btn" data-action="italic" title="斜体"><i class="fas fa-italic"></i></button>
+                <button class="tb-btn" data-action="underline" title="下划线"><i class="fas fa-underline"></i></button>
+                <button class="tb-btn" data-action="strike" title="删除线"><i class="fas fa-strikethrough"></i></button>
+                <span class="sep"></span>
+                <button class="tb-btn" data-action="justifyLeft" title="左对齐"><i class="fas fa-align-left"></i></button>
+                <button class="tb-btn" data-action="justifyCenter" title="居中"><i class="fas fa-align-center"></i></button>
+                <button class="tb-btn" data-action="justifyRight" title="右对齐"><i class="fas fa-align-right"></i></button>
+                <span class="sep"></span>
+                <button class="tb-btn" data-action="insertOrderedList" title="有序列表"><i class="fas fa-list-ol"></i></button>
+                <button class="tb-btn" data-action="insertUnorderedList" title="无序列表"><i class="fas fa-list-ul"></i></button>
+                <span class="sep"></span>
+                <button class="tb-btn" data-action="undo" title="撤销"><i class="fas fa-undo-alt"></i></button>
+                <button class="tb-btn" data-action="redo" title="重做"><i class="fas fa-redo-alt"></i></button>
+                <span class="sep"></span>
+                <button class="tb-btn" data-action="removeFormat" title="清除格式"><i class="fas fa-eraser"></i></button>
+            </div>
+
+            <!-- 编辑内容 -->
+            <div class="editor-content" id="editorContent" contenteditable="true" spellcheck="true">
+                <h2 style="font-weight:400;margin-bottom:10px;">欢迎使用 写作工具</h2>
+                <p>左侧面板提供了丰富的文本编辑功能，类似于 WPS Office 的侧边工具栏。</p>
+                <p>您可以：</p>
+                <ul>
+                    <li>使用 <strong>粗体</strong>、<em>斜体</em>、<u>下划线</u> 等字体样式</li>
+                    <li>调整 <span style="color:#1a73e8;">字体颜色</span> 和 <span style="background:#fff3cd;">背景颜色</span></li>
+                    <li>设置对齐方式、列表、缩进</li>
+                    <li>插入链接、图片、表格</li>
+                    <li>保存 / 打开 / 导出 HTML</li>
+                </ul>
+                <p style="margin-top:12px;color:#6a6f8a;font-size:14px;">💡 试试点击左侧的按钮，或使用顶部快捷栏。</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- ===== 查找替换模态框 ===== -->
+    <div class="modal-overlay" id="findModal">
+        <div class="modal-box">
+            <h3><i class="fas fa-search"></i> 查找与替换</h3>
+            <div class="field">
+                <label for="findInput">查找内容</label>
+                <input type="text" id="findInput" placeholder="输入要查找的文字..." />
+            </div>
+            <div class="field">
+                <label for="replaceInput">替换为</label>
+                <input type="text" id="replaceInput" placeholder="输入替换文字..." />
+            </div>
+            <div class="actions">
+                <button class="btn-secondary" id="findPrevBtn"><i class="fas fa-arrow-up"></i> 上一个</button>
+                <button class="btn-secondary" id="findNextBtn"><i class="fas fa-arrow-down"></i> 下一个</button>
+                <button class="btn-primary" id="replaceBtn">替换</button>
+                <button class="btn-primary" id="replaceAllBtn">全部替换</button>
+                <button class="btn-secondary" id="closeFindBtn">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== Toast 消息 ===== -->
+    <div class="toast-message" id="toast"></div>
+
+    <script>
+        // ================================================================
+        //  主逻辑 + 插件系统
+        // ================================================================
+
+        (function() {
+            'use strict';
+
+            // --- DOM 引用 ---
+            const editor = document.getElementById('editorContent');
+            const wordCountEl = document.getElementById('wordCount');
+            const statusEl = document.getElementById('statusText');
+            const toast = document.getElementById('toast');
+
+            // 字体 / 字号
+            const fontFamilySelect = document.getElementById('fontFamily');
+            const fontSizeSelect = document.getElementById('fontSize');
+
+            // 颜色
+            const foreColorPicker = document.getElementById('foreColorPicker');
+            const backColorPicker = document.getElementById('backColorPicker');
+            const foreColorDot = document.getElementById('foreColorDot');
+            const backColorDot = document.getElementById('backColorDot');
+
+            // 查找模态框
+            const findModal = document.getElementById('findModal');
+            const findInput = document.getElementById('findInput');
+            const replaceInput = document.getElementById('replaceInput');
+
+            // --- 状态 ---
+            let findIndex = -1;
+            let findMatches = [];
+            let lastFindText = '';
+
+            // --- Toast ---
+            let toastTimer = null;
+
+            function showToast(msg, duration = 1800) {
+                toast.textContent = msg;
+                toast.classList.add('show');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toast.classList.remove('show');
+                }, duration);
+            }
+
+            // --- 状态栏 ---
+            function updateStatus(msg) {
+                statusEl.textContent = msg;
+            }
+
+            // --- 字数统计 ---
+            function updateWordCount() {
+                const text = editor.innerText || '';
+                const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+                wordCountEl.textContent = words;
+            }
+
+            // --- 编辑器变化监听 ---
+            editor.addEventListener('input', function() {
+                updateWordCount();
+                updateActiveStates();
+            });
+
+            editor.addEventListener('keyup', function() {
+                updateWordCount();
+                updateActiveStates();
+            });
+
+            editor.addEventListener('mouseup', function() {
+                updateActiveStates();
+            });
+
+            // --- 更新按钮激活状态 (粗体/斜体等) ---
+            function updateActiveStates() {
+                const commands = ['bold', 'italic', 'underline', 'strike'];
+                const allBtns = document.querySelectorAll('.tool-btn[data-action], .tb-btn[data-action]');
+                allBtns.forEach(btn => {
+                    const action = btn.dataset.action;
+                    if (commands.includes(action)) {
+                        try {
+                            const isActive = document.queryCommandState(action);
+                            btn.classList.toggle('active', isActive);
+                        } catch (_) { /* ignore */ }
+                    }
+                });
+                // 对齐状态
+                const alignCmds = ['justifyLeft', 'justifyCenter', 'justifyRight', 'justifyFull'];
+                alignCmds.forEach(cmd => {
+                    const btns = document.querySelectorAll(`.tool-btn[data-action="${cmd}"], .tb-btn[data-action="${cmd}"]`);
+                    try {
+                        const isActive = document.queryCommandState(cmd);
+                        btns.forEach(b => b.classList.toggle('active', isActive));
+                    } catch (_) { /* ignore */ }
+                });
+            }
+
+            // --- 执行命令 (通用) ---
+            function execCmd(command, value = null) {
+                try {
+                    document.execCommand(command, false, value);
+                    editor.focus();
+                    updateWordCount();
+                    updateActiveStates();
+                    return true;
+                } catch (e) {
+                    console.warn('execCmd error:', command, e);
+                    return false;
+                }
+            }
+
+            // --- 获取选中文本或全部 ---
+            function getSelectedText() {
+                const sel = window.getSelection();
+                return sel.toString() || '';
+            }
+
+            // --- 文件操作 ---
+            function newDocument() {
+                if (editor.innerText.trim() && !confirm('当前内容未保存，确定要新建吗？')) return;
+                editor.innerHTML = '';
+                updateWordCount();
+                updateActiveStates();
+                showToast('📄 新建文档');
+                updateStatus('新建文档');
+            }
+
+            function openDocument() {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.txt,.html,.htm';
+                input.onchange = function(e) {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = function(ev) {
+                        const content = ev.target.result;
+                        const isHtml = file.name.endsWith('.html') || file.name.endsWith('.htm');
+                        if (isHtml) {
+                            editor.innerHTML = content;
+                        } else {
+                            editor.innerText = content;
+                        }
+                        updateWordCount();
+                        updateActiveStates();
+                        showToast('📂 已打开: ' + file.name);
+                        updateStatus('已打开: ' + file.name);
+                    };
+                    reader.readAsText(file);
+                };
+                input.click();
+            }
+
+            function saveDocument() {
+                const content = editor.innerText;
+                if (!content.trim()) {
+                    showToast('⚠️ 内容为空，无需保存');
+                    return;
+                }
+                const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = '文档_' + new Date().toISOString().slice(0, 10) + '.txt';
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('💾 已保存为 .txt');
+                updateStatus('已保存');
+            }
+
+            function exportHTML() {
+                const content = editor.innerHTML;
+                if (!content.trim()) {
+                    showToast('⚠️ 内容为空，无法导出');
+                    return;
+                }
+                const html = `<!DOCTYPE html>
+        <html lang="zh-CN">
+        <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>WPS导出</title>
+        <style>body{max-width:800px;margin:40px auto;padding:0 20px;font-family:Segoe UI, sans-serif;line-height:1.7;}</style>
+        </head><body>${content}</body></html>`;
+                const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = '导出_' + new Date().toISOString().slice(0, 10) + '.html';
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('📤 已导出为 HTML');
+                updateStatus('已导出 HTML');
+            }
+
+            // --- 插入链接 ---
+            function insertLink() {
+                const url = prompt('请输入链接地址 (URL):', 'https://');
+                if (!url) return;
+                const sel = window.getSelection();
+                if (sel.toString()) {
+                    document.execCommand('createLink', false, url);
+                } else {
+                    const text = prompt('请输入链接显示文字:', '链接');
+                    if (text !== null) {
+                        const range = sel.getRangeAt(0);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.textContent = text || url;
+                        a.target = '_blank';
+                        range.deleteContents();
+                        range.insertNode(a);
+                        range.setStartAfter(a);
+                        range.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(range);
+                    }
+                }
+                editor.focus();
+                updateWordCount();
+                showToast('🔗 链接已插入');
+            }
+
+            // --- 插入图片 ---
+            function insertImage() {
+                const url = prompt('请输入图片 URL:', 'https://via.placeholder.com/400x200?text=图片');
+                if (!url) return;
+                document.execCommand('insertImage', false, url);
+                editor.focus();
+                updateWordCount();
+                showToast('🖼️ 图片已插入');
+            }
+
+            // --- 插入表格 ---
+            function insertTable() {
+                const rows = prompt('请输入行数:', '3');
+                if (!rows) return;
+                const cols = prompt('请输入列数:', '3');
+                if (!cols) return;
+                const r = parseInt(rows) || 3;
+                const c = parseInt(cols) || 3;
+                let html = '<table>';
+                for (let i = 0; i < r; i++) {
+                    html += '<tr>';
+                    for (let j = 0; j < c; j++) {
+                        html += `<td>${i+1}-${j+1}</td>`;
+                    }
+                    html += '</tr>';
+                }
+                html += '</table>';
+                document.execCommand('insertHTML', false, html);
+                editor.focus();
+                updateWordCount();
+                showToast('📊 表格已插入 (' + r + 'x' + c + ')');
+            }
+
+            // --- 引用块 ---
+            function insertBlockquote() {
+                const sel = window.getSelection();
+                if (sel.toString()) {
+                    document.execCommand('formatBlock', false, 'blockquote');
+                } else {
+                    document.execCommand('insertHTML', false, '<blockquote><p>引用内容...</p></blockquote>');
+                }
+                editor.focus();
+                updateWordCount();
+                showToast('📝 引用已添加');
+            }
+
+            // --- 全屏 ---
+            function toggleFullscreen() {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen?.() ||
+                        document.documentElement.webkitRequestFullscreen?.();
+                    showToast('⛶ 全屏模式');
+                } else {
+                    document.exitFullscreen?.() || document.webkitExitFullscreen?.();
+                    showToast('⛶ 退出全屏');
+                }
+            }
+
+            // --- 打印 ---
+            function printDocument() {
+                window.print();
+            }
+
+            // --- 关于 ---
+            function showAbout() {
+                alert(
+                    '📄 写作工具  v1.0\n\n' +
+                    '一个基于 Web 的富文本编辑器，左侧集成 WPS 风格功能面板。\n' +
+                    '支持字体、颜色、段落、列表、链接、图片、表格等。\n\n' +
+                    '💡 使用 contentEditable + document.execCommand\n' +
+                    '🛠️ 所有功能均在前端实现，无需服务器。\n\n' +
+                    '✨ 支持插件扩展 —— 只需调用 registerPlugin 即可。'
+                );
+            }
+
+            // ================================================================
+            //  查找 & 替换 (基于文本搜索)
+            // ================================================================
+            function findText(text, forward = true) {
+                if (!text) {
+                    showToast('请输入查找内容');
+                    return -1;
+                }
+                const body = editor.innerText;
+                if (!body) return -1;
+
+                if (text !== lastFindText) {
+                    lastFindText = text;
+                    findMatches = [];
+                    let idx = 0;
+                    while (true) {
+                        const pos = body.indexOf(text, idx);
+                        if (pos === -1) break;
+                        findMatches.push(pos);
+                        idx = pos + text.length;
+                    }
+                    findIndex = -1;
+                }
+
+                if (findMatches.length === 0) {
+                    showToast('🔍 未找到 "' + text + '"');
+                    return -1;
+                }
+
+                if (forward) {
+                    findIndex = (findIndex + 1) % findMatches.length;
+                } else {
+                    findIndex = (findIndex - 1 + findMatches.length) % findMatches.length;
+                }
+
+                const pos = findMatches[findIndex];
+                const walker = document.createTreeWalker(
+                    editor,
+                    NodeFilter.SHOW_TEXT,
+                    null,
+                    false
+                );
+                let currentPos = 0;
+                let node = walker.nextNode();
+                while (node) {
+                    const nodeText = node.textContent;
+                    const nextPos = currentPos + nodeText.length;
+                    if (pos >= currentPos && pos < nextPos) {
+                        const offsetInNode = pos - currentPos;
+                        const range2 = document.createRange();
+                        range2.setStart(node, offsetInNode);
+                        range2.setEnd(node, offsetInNode + text.length);
+                        const sel = window.getSelection();
+                        sel.removeAllRanges();
+                        sel.addRange(range2);
+                        const rect = range2.getClientRects()[0];
+                        if (rect) {
+                            const container = editor;
+                            container.scrollTop += rect.top - container.getBoundingClientRect().top - 60;
+                        }
+                        showToast(`🔍 找到 ${findIndex+1}/${findMatches.length}`);
+                        return pos;
+                    }
+                    currentPos = nextPos;
+                    node = walker.nextNode();
+                }
+                showToast('⚠️ 定位失败');
+                return -1;
+            }
+
+            function replaceCurrent() {
+                const findText = findInput.value;
+                const replaceText = replaceInput.value;
+                if (!findText) {
+                    showToast('请输入查找内容');
+                    return;
+                }
+                const sel = window.getSelection();
+                if (!sel.rangeCount) return;
+                const range = sel.getRangeAt(0);
+                const text = range.toString();
+                if (text === findText) {
+                    range.deleteContents();
+                    range.insertNode(document.createTextNode(replaceText));
+                    range.setStartAfter(range.endContainer);
+                    range.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                    editor.focus();
+                    updateWordCount();
+                    showToast('✅ 已替换');
+                    lastFindText = '';
+                    findText(findText, true);
+                } else {
+                    showToast('⚠️ 当前选中的不是匹配项，请先查找');
+                }
+            }
+
+            function replaceAll() {
+                const findText = findInput.value;
+                const replaceText = replaceInput.value;
+                if (!findText) {
+                    showToast('请输入查找内容');
+                    return;
+                }
+                const body = editor.innerText;
+                if (!body.includes(findText)) {
+                    showToast('🔍 未找到 "' + findText + '"');
+                    return;
+                }
+                const walker = document.createTreeWalker(
+                    editor,
+                    NodeFilter.SHOW_TEXT,
+                    null,
+                    false
+                );
+                let node = walker.nextNode();
+                let count = 0;
+                while (node) {
+                    if (node.textContent.includes(findText)) {
+                        const newText = node.textContent.replaceAll(findText, replaceText);
+                        node.textContent = newText;
+                        count++;
+                    }
+                    node = walker.nextNode();
+                }
+                if (count > 0) {
+                    updateWordCount();
+                    showToast(`✅ 全部替换完成 (${count} 处)`);
+                    lastFindText = '';
+                } else {
+                    showToast('⚠️ 未找到匹配项');
+                }
+                editor.focus();
+            }
+
+            // --- 模态框控制 ---
+            function openFindModal() {
+                findModal.classList.add('open');
+                findInput.value = '';
+                replaceInput.value = '';
+                findInput.focus();
+                lastFindText = '';
+                findMatches = [];
+                findIndex = -1;
+                const sel = window.getSelection();
+                const selected = sel.toString();
+                if (selected) {
+                    findInput.value = selected;
+                }
+            }
+
+            function closeFindModal() {
+                findModal.classList.remove('open');
+            }
+
+            // --- 绑定按钮事件 (左侧 + 顶部) ---
+            function setupActions() {
+                const allBtns = document.querySelectorAll('[data-action]');
+                allBtns.forEach(btn => {
+                    btn.addEventListener('click', function(e) {
+                        const action = this.dataset.action;
+                        handleAction(action, this);
+                    });
+                });
+
+                foreColorPicker.addEventListener('input', function() {
+                    foreColorDot.style.background = this.value;
+                    execCmd('foreColor', this.value);
+                });
+                backColorPicker.addEventListener('input', function() {
+                    backColorDot.style.background = this.value;
+                    execCmd('backColor', this.value);
+                });
+
+                fontFamilySelect.addEventListener('change', function() {
+                    execCmd('fontName', this.value);
+                });
+                fontSizeSelect.addEventListener('change', function() {
+                    execCmd('fontSize', this.value);
+                });
+
+                document.getElementById('closeFindBtn').addEventListener('click', closeFindModal);
+                document.getElementById('findNextBtn').addEventListener('click', function() {
+                    const text = findInput.value;
+                    if (text) findText(text, true);
+                });
+                document.getElementById('findPrevBtn').addEventListener('click', function() {
+                    const text = findInput.value;
+                    if (text) findText(text, false);
+                });
+                document.getElementById('replaceBtn').addEventListener('click', replaceCurrent);
+                document.getElementById('replaceAllBtn').addEventListener('click', replaceAll);
+
+                document.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape' && findModal.classList.contains('open')) {
+                        closeFindModal();
+                    }
+                    if (e.ctrlKey && e.key === 'f') {
+                        e.preventDefault();
+                        openFindModal();
+                    }
+                });
+
+                findModal.addEventListener('click', function(e) {
+                    if (e.target === this) closeFindModal();
+                });
+
+                findInput.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        findText(this.value, true);
+                    }
+                });
+                replaceInput.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        replaceCurrent();
+                    }
+                });
+            }
+
+            // --- 动作分发 ---
+            function handleAction(action, btn) {
+                switch (action) {
+                    case 'new': newDocument(); break;
+                    case 'open': openDocument(); break;
+                    case 'save': saveDocument(); break;
+                    case 'export': exportHTML(); break;
+                    case 'undo': execCmd('undo'); updateStatus('撤销'); break;
+                    case 'redo': execCmd('redo'); updateStatus('重做'); break;
+                    case 'find': openFindModal(); break;
+                    case 'bold': execCmd('bold'); break;
+                    case 'italic': execCmd('italic'); break;
+                    case 'underline': execCmd('underline'); break;
+                    case 'strike': execCmd('strikeThrough'); break;
+                    case 'removeFormat': execCmd('removeFormat'); showToast('🧹 已清除格式'); break;
+                    case 'justifyLeft': execCmd('justifyLeft'); break;
+                    case 'justifyCenter': execCmd('justifyCenter'); break;
+                    case 'justifyRight': execCmd('justifyRight'); break;
+                    case 'justifyFull': execCmd('justifyFull'); break;
+                    case 'insertOrderedList': execCmd('insertOrderedList'); break;
+                    case 'insertUnorderedList': execCmd('insertUnorderedList'); break;
+                    case 'indent': execCmd('indent'); break;
+                    case 'outdent': execCmd('outdent'); break;
+                    case 'link': insertLink(); break;
+                    case 'image': insertImage(); break;
+                    case 'table': insertTable(); break;
+                    case 'blockquote': insertBlockquote(); break;
+                    case 'fullscreen': toggleFullscreen(); break;
+                    case 'print': printDocument(); break;
+                    case 'about': showAbout(); break;
+                    default: console.warn('未知动作:', action);
+                }
+            }
+
+            // --- 快捷键 ---
+            document.addEventListener('keydown', function(e) {
+                if (e.ctrlKey && e.key === 's') { e.preventDefault(); saveDocument(); }
+                if (e.ctrlKey && e.key === 'o') { e.preventDefault(); openDocument(); }
+                if (e.ctrlKey && e.key === 'n') { e.preventDefault(); newDocument(); }
+                if (e.ctrlKey && e.key === 'z') { if (!e.shiftKey) { e.preventDefault();
+                        execCmd('undo'); } }
+                if (e.ctrlKey && e.key === 'y') { e.preventDefault();
+                    execCmd('redo'); }
+                if (e.ctrlKey && e.key === 'b') { e.preventDefault();
+                    execCmd('bold'); }
+                if (e.ctrlKey && e.key === 'i') { e.preventDefault();
+                    execCmd('italic'); }
+                if (e.ctrlKey && e.key === 'u') { e.preventDefault();
+                    execCmd('underline'); }
+            });
+
+            // ================================================================
+            //  插件系统
+            // ================================================================
+            const plugins = [];
+
+            // 暴露全局注册函数（用户只需调用这一行即可添加插件）
+            window.registerPlugin = function(name, initFn) {
+                plugins.push({ name, init: initFn });
+                console.log(`[插件] 已注册: ${name}`);
+            };
+
+            function initPlugins() {
+                plugins.forEach(p => {
+                    try {
+                        p.init(editor, execCmd);
+                    } catch (e) {
+                        console.error(`[插件] ${p.name} 初始化失败:`, e);
+                    }
+                });
+            }
+
+            // ================================================================
+            //  示例插件 —— 仅用一行 registerPlugin 注册
+            //  这行就是“加一行代码”的核心体现
+            // ================================================================
+            registerPlugin('示例问候', function(editor, execCmd) {
+                // 在“插入”分组中添加一个按钮
+                const insertGroup = document.getElementById('insertGroupItems');
+                if (insertGroup) {
+                    const btn = document.createElement('button');
+                    btn.className = 'tool-btn';
+                    btn.innerHTML = '<i class="fas fa-hand-peace"></i><span class="label">Hi</span>';
+                    btn.addEventListener('click', function() {
+                        alert('👋 你好，插件生效！你可以任意扩展功能。');
+                    });
+                    insertGroup.appendChild(btn);
+                }
+            });
+            // 以上一行 registerPlugin 就是新增的插件注册代码，
+            // 插件系统已内置，你还可以继续添加更多插件。
+
+            // ================================================================
+            //  初始化
+            // ================================================================
+            function init() {
+                setupActions();
+                updateWordCount();
+                updateActiveStates();
+                updateStatus('就绪');
+                foreColorDot.style.background = '#1e1f2b';
+                backColorDot.style.background = '#ffffff';
+
+                editor.addEventListener('input', updateWordCount);
+                editor.addEventListener('click', updateActiveStates);
+                editor.addEventListener('keyup', updateActiveStates);
+
+                // 加载所有插件
+                initPlugins();
+
+                showToast('✨ 欢迎使用 WPS 轻量版（插件已加载）', 2000);
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', init);
+            } else {
+                init();
+            }
+
+        })();
+    </script>
+
+</body>
+</html>
