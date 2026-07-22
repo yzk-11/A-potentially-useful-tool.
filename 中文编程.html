@@ -1,0 +1,1637 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>明语 - 中文编程语言</title>
+    <style>
+        :root {
+            --bg: #1a1a2e;
+            --panel-bg: #16213e;
+            --editor-bg: #0f0f1a;
+            --text: #e0e0e0;
+            --keyword: #ff6b9d;
+            --string: #6bff8e;
+            --number: #ffb86c;
+            --comment: #5c6370;
+            --func: #6bc5ff;
+            --error: #ff4444;
+            --success: #44ff88;
+            --border: #2a2a4a;
+            --accent: #7c5cff;
+            --accent-hover: #9b7fff;
+            --output-bg: #0a0a14;
+            --line-num: #3a3a5a;
+            --highlight-line: #1e1e3a;
+            --button-bg: #2a2a4a;
+            --tab-active: #7c5cff;
+            --scrollbar: #3a3a5a;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* 顶部栏 */
+        .toolbar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 16px;
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+            z-index: 10;
+        }
+        .toolbar .logo {
+            font-size: 1.4em;
+            font-weight: 700;
+            background: linear-gradient(135deg, #ff6b9d, #7c5cff, #6bc5ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-right: 8px;
+            letter-spacing: 2px;
+        }
+        .toolbar .logo-sub {
+            font-size: 0.7em;
+            color: #888;
+            margin-left: -6px;
+            margin-right: 16px;
+        }
+        .btn {
+            padding: 8px 16px;
+            border: 1px solid var(--border);
+            background: var(--button-bg);
+            color: var(--text);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: all 0.2s;
+            white-space: nowrap;
+            font-family: inherit;
+            letter-spacing: 0.5px;
+        }
+        .btn:hover {
+            background: #3a3a5a;
+            border-color: #5a5a7a;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+        .btn.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+            font-weight: 600;
+        }
+        .btn.primary:hover {
+            background: var(--accent-hover);
+            border-color: var(--accent-hover);
+            box-shadow: 0 4px 20px rgba(124, 92, 255, 0.4);
+        }
+        .btn.danger {
+            background: #5c1a1a;
+            border-color: #8b2a2a;
+            color: #ff8888;
+        }
+        .btn.danger:hover {
+            background: #7a2222;
+            border-color: #aa3333;
+        }
+        .btn.small {
+            padding: 4px 10px;
+            font-size: 0.78em;
+            border-radius: 4px;
+        }
+        .toolbar .spacer {
+            flex: 1;
+        }
+        .status {
+            font-size: 0.8em;
+            color: #888;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #44ff88;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%,
+            100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.4;
+            }
+        }
+
+        /* 主体 */
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 编辑器面板 */
+        .editor-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-width: 300px;
+        }
+        .editor-header {
+            display: flex;
+            align-items: center;
+            padding: 6px 12px;
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--border);
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .editor-header .tab {
+            padding: 6px 14px;
+            border-radius: 4px 4px 0 0;
+            cursor: pointer;
+            font-size: 0.85em;
+            background: transparent;
+            border: 1px solid transparent;
+            color: #999;
+            transition: all 0.2s;
+        }
+        .editor-header .tab.active {
+            background: var(--editor-bg);
+            border-color: var(--border);
+            border-bottom-color: var(--editor-bg);
+            color: #fff;
+            margin-bottom: -1px;
+        }
+        .editor-header .tab:hover {
+            color: #ccc;
+        }
+        .editor-wrapper {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+            position: relative;
+            background: var(--editor-bg);
+        }
+        .line-numbers {
+            width: 48px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 14px 0;
+            text-align: right;
+            font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', 'Monaco', monospace;
+            font-size: 14px;
+            line-height: 1.7;
+            color: var(--line-num);
+            overflow: hidden;
+            flex-shrink: 0;
+            user-select: none;
+            border-right: 1px solid var(--border);
+        }
+        .line-numbers span {
+            display: block;
+            padding-right: 10px;
+            padding-left: 4px;
+        }
+        .code-textarea {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text);
+            font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', 'Monaco', monospace;
+            font-size: 14px;
+            line-height: 1.7;
+            padding: 14px 16px;
+            resize: none;
+            outline: none;
+            tab-size: 4;
+            overflow: auto;
+            white-space: pre;
+            caret-color: #fff;
+        }
+        .code-textarea::selection {
+            background: rgba(124, 92, 255, 0.35);
+        }
+        .code-highlight {
+            position: absolute;
+            top: 0;
+            left: 48px;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', 'Monaco', monospace;
+            font-size: 14px;
+            line-height: 1.7;
+            padding: 14px 16px;
+            white-space: pre;
+            overflow: hidden;
+            color: transparent;
+        }
+
+        /* 输出面板 */
+        .output-panel {
+            width: 42%;
+            min-width: 280px;
+            max-width: 55%;
+            display: flex;
+            flex-direction: column;
+            background: var(--output-bg);
+            border-left: 2px solid var(--border);
+            overflow: hidden;
+        }
+        .output-header {
+            display: flex;
+            align-items: center;
+            padding: 8px 12px;
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--border);
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .output-header span {
+            font-weight: 600;
+            font-size: 0.9em;
+            letter-spacing: 1px;
+        }
+        .output-content {
+            flex: 1;
+            padding: 14px;
+            overflow: auto;
+            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', 'Monaco', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-all;
+            background: var(--output-bg);
+        }
+        .output-content .output-line {
+            padding: 2px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            animation: fadeIn 0.15s ease;
+        }
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-4px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .output-content .error-line {
+            color: #ff6b6b;
+            background: rgba(255, 60, 60, 0.08);
+            padding: 4px 8px;
+            border-radius: 4px;
+            margin: 2px 0;
+            border-left: 3px solid #ff4444;
+        }
+        .output-content .success-line {
+            color: #6bffa0;
+        }
+        .output-content .info-line {
+            color: #8ab4f8;
+        }
+        .output-content .warn-line {
+            color: #ffb86c;
+        }
+
+        /* 分隔条 */
+        .resize-handle {
+            width: 6px;
+            cursor: col-resize;
+            background: transparent;
+            flex-shrink: 0;
+            position: relative;
+            z-index: 5;
+            transition: background 0.2s;
+        }
+        .resize-handle:hover,
+        .resize-handle.active {
+            background: var(--accent);
+        }
+        .resize-handle::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 2px;
+            height: 40px;
+            background: #555;
+            border-radius: 2px;
+            transition: all 0.2s;
+        }
+        .resize-handle:hover::after {
+            background: #fff;
+            height: 60px;
+        }
+
+        /* 滚动条 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--scrollbar);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #5a5a7a;
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .main-container {
+                flex-direction: column;
+            }
+            .output-panel {
+                width: 100%;
+                max-width: 100%;
+                min-width: 100%;
+                height: 35%;
+                border-left: none;
+                border-top: 2px solid var(--border);
+            }
+            .resize-handle {
+                width: 100%;
+                height: 6px;
+                cursor: row-resize;
+            }
+            .toolbar {
+                flex-wrap: wrap;
+                gap: 6px;
+                padding: 6px 10px;
+            }
+            .btn {
+                padding: 6px 10px;
+                font-size: 0.78em;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 工具栏 -->
+    <div class="toolbar">
+        <span class="logo">明语</span>
+        <span class="logo-sub">MingYu v1.0</span>
+        <button class="btn primary" onclick="executeCode()" title="运行代码 (Ctrl+Enter)">▶ 运行</button>
+        <button class="btn" onclick="clearOutput()" title="清空输出">🗑 清空输出</button>
+        <button class="btn" onclick="loadExample('hello')" title="加载Hello World示例">📄 示例1</button>
+        <button class="btn" onclick="loadExample('advanced')" title="加载进阶示例">📄 示例2</button>
+        <button class="btn" onclick="loadExample('algorithm')" title="加载算法示例">📄 算法</button>
+        <span class="spacer"></span>
+        <span class="status">
+            <span class="status-dot"></span> 就绪
+        </span>
+        <button class="btn small" onclick="toggleTheme()" title="切换主题">🌓</button>
+    </div>
+
+    <!-- 主体 -->
+    <div class="main-container">
+        <!-- 编辑器 -->
+        <div class="editor-panel" id="editorPanel">
+            <div class="editor-header">
+                <span class="tab active">📝 main.myu</span>
+            </div>
+            <div class="editor-wrapper">
+                <div class="line-numbers" id="lineNumbers"></div>
+                <textarea class="code-textarea" id="codeEditor" placeholder="在这里输入明语代码..." spellcheck="false"></textarea>
+            </div>
+        </div>
+
+        <!-- 分隔条 -->
+        <div class="resize-handle" id="resizeHandle"></div>
+
+        <!-- 输出面板 -->
+        <div class="output-panel" id="outputPanel">
+            <div class="output-header">
+                <span>📤 输出结果</span>
+                <span style="flex:1"></span>
+                <button class="btn small" onclick="clearOutput()">清空</button>
+            </div>
+            <div class="output-content" id="outputContent">
+                <div class="info-line">✨ 明语中文编程环境已就绪</div>
+                <div class="info-line">💡 点击「运行」或按 Ctrl+Enter 执行代码</div>
+                <div class="info-line">📚 点击「示例」按钮加载示例代码</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== 明语解释器 ====================
+
+        class MingYuInterpreter {
+            constructor(outputFn) {
+                this.outputFn = outputFn;
+                this.variables = [{}]; // 作用域栈
+                this.functions = {};
+                this.modules = {};
+                this.reset();
+                this.initBuiltins();
+            }
+
+            reset() {
+                this.variables = [{}];
+                this.functions = {};
+                this.currentScope = () => this.variables[this.variables.length - 1];
+                this.globalScope = () => this.variables[0];
+            }
+
+            initBuiltins() {
+                const global = this.globalScope();
+                // 内置函数
+                global['打印'] = (...args) => this.outputFn(args.join(' '), 'normal');
+                global['显'] = (...args) => this.outputFn(args.join(' '), 'normal');
+                global['输出'] = (...args) => this.outputFn(args.join(' '), 'normal');
+                global['输入'] = (prompt = '') => { const r = window.prompt(prompt); return r === null ? '' : r; };
+                global['长度'] = (v) => { if (typeof v === 'string' || Array.isArray(v)) return v.length; return String(v)
+                        .length; };
+                global['类型'] = (v) => {
+                    if (v === null || v === undefined) return '空';
+                    if (Array.isArray(v)) return '列表';
+                    if (typeof v === 'object') return '字典';
+                    if (typeof v === 'number') return Number.isInteger(v) ? '整数' : '浮点数';
+                    if (typeof v === 'string') return '字符串';
+                    if (typeof v === 'boolean') return '布尔';
+                    if (typeof v === 'function') return '函数';
+                    return typeof v;
+                };
+                global['整数'] = (v) => parseInt(v);
+                global['浮点数'] = (v) => parseFloat(v);
+                global['字符串'] = (v) => String(v);
+                global['布尔'] = (v) => Boolean(v);
+                global['范围'] = (start, end, step = 1) => {
+                    const arr = [];
+                    if (end === undefined) { end = start;
+                        start = 0; }
+                    for (let i = start; i < end; i += step) arr.push(i);
+                    return arr;
+                };
+                global['追加'] = (list, item) => { if (Array.isArray(list)) { list.push(item); return list; } return null; };
+                global['弹出'] = (list, index = -1) => {
+                    if (Array.isArray(list)) {
+                        if (index === -1) return list.pop();
+                        return list.splice(index, 1)[0];
+                    }
+                    return null;
+                };
+                global['插入'] = (list, index, item) => { if (Array.isArray(list)) { list.splice(index, 0, item); return list; } return null; };
+                global['删除'] = (list, index) => { if (Array.isArray(list)) { list.splice(index, 1); return list; } return null; };
+                global['排序'] = (list, reverse = false) => {
+                    if (Array.isArray(list)) {
+                        const copy = [...list];
+                        copy.sort((a, b) => {
+                            if (typeof a === 'number' && typeof b === 'number') return a - b;
+                            return String(a).localeCompare(String(b));
+                        });
+                        if (reverse) copy.reverse();
+                        return copy;
+                    }
+                    return list;
+                };
+                global['反转'] = (list) => { if (Array.isArray(list)) return [...list].reverse(); if (typeof list === 'string')
+                        return list.split('').reverse().join(''); return list; };
+                global['合并'] = (...args) => {
+                    const result = [];
+                    for (const a of args) { if (Array.isArray(a)) result.push(...a);
+                        else result.push(a); }
+                    return result;
+                };
+                global['截取'] = (v, start, end) => { if (typeof v === 'string') return v.substring(start, end); if (Array.isArray(
+                        v)) return v.slice(start, end); return v; };
+                global['查找'] = (haystack, needle) => { if (typeof haystack === 'string') return haystack.indexOf(needle); if (
+                        Array.isArray(haystack)) return haystack.indexOf(needle); return -1; };
+                global['替换'] = (str, old, newStr) => { if (typeof str === 'string') return str.split(old).join(newStr); return str; };
+                global['分割'] = (str, sep) => { if (typeof str === 'string') return str.split(sep); return [str]; };
+                global['连接'] = (list, sep = '') => { if (Array.isArray(list)) return list.join(sep); return String(list); };
+                global['大写'] = (s) => String(s).toUpperCase();
+                global['小写'] = (s) => String(s).toLowerCase();
+                global['去除空格'] = (s) => String(s).trim();
+                global['最大值'] = (...args) => { const flat = args.flat(); return Math.max(...flat); };
+                global['最小值'] = (...args) => { const flat = args.flat(); return Math.min(...flat); };
+                global['求和'] = (...args) => { const flat = args.flat(); return flat.reduce((a, b) => a + Number(b), 0); };
+                global['绝对值'] = (n) => Math.abs(Number(n));
+                global['幂'] = (base, exp) => Math.pow(Number(base), Number(exp));
+                global['平方根'] = (n) => Math.sqrt(Number(n));
+                global['随机数'] = (min = 0, max = 1) => { if (max === 1 && min === 0) return Math.random(); return Math.floor(
+                        Math.random() * (max - min + 1)) + min; };
+                global['取整'] = (n) => Math.floor(Number(n));
+                global['四舍五入'] = (n, decimals = 0) => { const m = Math.pow(10, decimals); return Math.round(Number(n) * m) /
+                    m; };
+                global['当前时间'] = () => new Date().toLocaleString();
+                global['时间戳'] = () => Date.now();
+                global['转JSON'] = (v) => JSON.stringify(v, null, 2);
+                global['解析JSON'] = (s) => JSON.parse(s);
+                global['键列表'] = (obj) => { if (typeof obj === 'object' && obj !== null && !Array.isArray(obj)) return Object
+                        .keys(obj); return []; };
+                global['值列表'] = (obj) => { if (typeof obj === 'object' && obj !== null && !Array.isArray(obj)) return Object
+                        .values(obj); return []; };
+                global['文件存在'] = (path) => { try { return localStorage.getItem('myu_file_' + path) !== null; } catch (e)
+                    { return false; } };
+                global['读文件'] = (path) => { try { return localStorage.getItem('myu_file_' + path) || ''; } catch (e)
+                    { return ''; } };
+                global['写文件'] = (path, content) => { try { localStorage.setItem('myu_file_' + path, String(content));
+                        return true; } catch (e) { return false; } };
+                global['删文件'] = (path) => { try { localStorage.removeItem('myu_file_' + path); return true; } catch (e)
+                    { return false; } };
+                global['文件列表'] = () => { const files = []; for (let i = 0; i < localStorage.length; i++) { const key =
+                        localStorage.key(i); if (key.startsWith('myu_file_')) files.push(key.replace('myu_file_', '')); } return files; };
+                // 常量
+                global['真'] = true;
+                global['假'] = false;
+                global['空'] = null;
+                global['圆周率'] = Math.PI;
+                global['自然常数'] = Math.E;
+            }
+
+            pushScope() {
+                this.variables.push({});
+            }
+            popScope() {
+                if (this.variables.length > 1) this.variables.pop();
+            }
+            getVar(name) {
+                for (let i = this.variables.length - 1; i >= 0; i--) {
+                    if (name in this.variables[i]) return this.variables[i][name];
+                }
+                return undefined;
+            }
+            setVar(name, value, local = false) {
+                if (local || this.variables.length === 1) {
+                    this.currentScope()[name] = value;
+                } else {
+                    for (let i = this.variables.length - 1; i >= 0; i--) {
+                        if (name in this.variables[i]) { this.variables[i][name] = value; return; }
+                    }
+                    this.currentScope()[name] = value;
+                }
+            }
+            setVarLocal(name, value) {
+                this.currentScope()[name] = value;
+            }
+
+            // 词法分析 - Token类型
+            tokenize(code) {
+                const tokens = [];
+                let i = 0;
+                const len = code.length;
+                while (i < len) {
+                    const ch = code[i];
+                    // 跳过空白（但保留换行用于跟踪）
+                    if (ch === ' ' || ch === '\t' || ch === '\r') { i++; continue; }
+                    if (ch === '\n') { tokens.push({ type: 'NEWLINE', value: '\n', pos: i }); i++; continue; }
+                    // 注释
+                    if (ch === '#' || (ch === '/' && code[i + 1] === '/')) {
+                        let end = code.indexOf('\n', i);
+                        if (end === -1) end = len;
+                        tokens.push({ type: 'COMMENT', value: code.substring(i, end), pos: i });
+                        i = end;
+                        continue;
+                    }
+                    if (ch === '/' && code[i + 1] === '*') {
+                        let end = code.indexOf('*/', i + 2);
+                        if (end === -1) end = len;
+                        else end += 2;
+                        tokens.push({ type: 'COMMENT', value: code.substring(i, end), pos: i });
+                        i = end;
+                        continue;
+                    }
+                    // 字符串
+                    if (ch === '"' || ch === "'" || ch === '`') {
+                        const quote = ch;
+                        let str = '';
+                        i++;
+                        while (i < len && code[i] !== quote) {
+                            if (code[i] === '\\' && i + 1 < len) { str += code[i + 1];
+                                i += 2; } else { str += code[i];
+                                i++; }
+                        }
+                        if (i < len) i++;
+                        tokens.push({ type: 'STRING', value: str, pos: i });
+                        continue;
+                    }
+                    // 数字
+                    if ((ch >= '0' && ch <= '9') || (ch === '.' && i + 1 < len && code[i + 1] >= '0' && code[i + 1] <=
+                            '9')) {
+                        let num = '';
+                        while (i < len && ((code[i] >= '0' && code[i] <= '9') || code[i] === '.' || code[i] === '_')) {
+                            if (code[i] !== '_') num += code[i];
+                            i++;
+                        }
+                        tokens.push({ type: 'NUMBER', value: parseFloat(num), raw: num, pos: i });
+                        continue;
+                    }
+                    // 标识符（中文/英文）
+                    if (this.isIdentChar(ch)) {
+                        let ident = '';
+                        while (i < len && this.isIdentChar(code[i])) { ident += code[i];
+                            i++; }
+                        // 检查关键字
+                        const keywords = ['若', '则', '否则', '终', '当', '循', '重复', '次', '遍历', '于', '函', '返', '令', '且', '或',
+                            '非', '始', '结束', '在', '中', '那么', '定义', '函数', '返回', '循环', '对于', '如果', '结束如果', '结束循环', '结束函数',
+                            '让'
+                        ];
+                        if (keywords.includes(ident)) {
+                            tokens.push({ type: 'KEYWORD', value: ident, pos: i });
+                        } else if (ident === '真' || ident === '假' || ident === '空') {
+                            tokens.push({ type: 'LITERAL', value: ident === '真' ? true : ident === '假' ? false : null,
+                                pos: i });
+                        } else {
+                            tokens.push({ type: 'IDENT', value: ident, pos: i });
+                        }
+                        continue;
+                    }
+                    // 运算符
+                    const opMap = {
+                        '==': 'EQ',
+                        '!=': 'NEQ',
+                        '>=': 'GTE',
+                        '<=': 'LTE',
+                        '>': 'GT',
+                        '<': 'LT',
+                        '=': 'ASSIGN',
+                        '+': 'PLUS',
+                        '-': 'MINUS',
+                        '*': 'MUL',
+                        '/': 'DIV',
+                        '%': 'MOD',
+                        '**': 'POW',
+                        '//': 'FLOORDIV',
+                    };
+                    let matched = false;
+                    for (const [op, type] of Object.entries(opMap)) {
+                        if (code.substring(i, i + op.length) === op) {
+                            tokens.push({ type, value: op, pos: i });
+                            i += op.length;
+                            matched = true;
+                            break;
+                        }
+                    }
+                    if (matched) continue;
+                    // 分隔符
+                    const sepMap = { '(': 'LPAREN', ')': 'RPAREN', '[': 'LBRACKET', ']': 'RBRACKET', '{': 'LBRACE', '}': 'RBRACE',
+                        ',': 'COMMA', ':': 'COLON', '.': 'DOT', ';': 'SEMICOLON' };
+                    if (ch in sepMap) { tokens.push({ type: sepMap[ch], value: ch, pos: i });
+                        i++; continue; }
+                    // 未知字符跳过
+                    i++;
+                }
+                tokens.push({ type: 'EOF', value: '', pos: len });
+                return tokens;
+            }
+
+            isIdentChar(ch) {
+                if (!ch) return false;
+                const code = ch.charCodeAt(0);
+                // ASCII字母数字下划线
+                if ((code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code ===
+                    95) return true;
+                // 中文字符
+                if (code >= 0x4e00 && code <= 0x9fff) return true;
+                if (code >= 0x3400 && code <= 0x4dbf) return true;
+                // 日文/韩文（可选）
+                if (code >= 0x3040 && code <= 0x309f) return true; // 平假名
+                if (code >= 0x30a0 && code <= 0x30ff) return true; // 片假名
+                return false;
+            }
+
+            // 解析表达式
+            parseExpression(tokens, startIdx) {
+                let idx = startIdx;
+                const result = this.parseOr(tokens, idx);
+                return result;
+            }
+
+            parseOr(tokens, idx) {
+                let { value, idx: newIdx } = this.parseAnd(tokens, idx);
+                idx = newIdx;
+                while (idx < tokens.length && tokens[idx].type === 'KEYWORD' && tokens[idx].value === '或') {
+                    idx++;
+                    const right = this.parseAnd(tokens, idx);
+                    value = value || right.value;
+                    idx = right.idx;
+                }
+                return { value, idx };
+            }
+
+            parseAnd(tokens, idx) {
+                let { value, idx: newIdx } = this.parseComparison(tokens, idx);
+                idx = newIdx;
+                while (idx < tokens.length && tokens[idx].type === 'KEYWORD' && tokens[idx].value === '且') {
+                    idx++;
+                    const right = this.parseComparison(tokens, idx);
+                    value = value && right.value;
+                    idx = right.idx;
+                }
+                return { value, idx };
+            }
+
+            parseComparison(tokens, idx) {
+                let { value, idx: newIdx } = this.parseArithmetic(tokens, idx);
+                idx = newIdx;
+                while (idx < tokens.length && ['EQ', 'NEQ', 'GT', 'LT', 'GTE', 'LTE'].includes(tokens[idx].type)) {
+                    const op = tokens[idx].type;
+                    idx++;
+                    const right = this.parseArithmetic(tokens, idx);
+                    switch (op) {
+                        case 'EQ':
+                            value = value == right.value;
+                            break;
+                        case 'NEQ':
+                            value = value != right.value;
+                            break;
+                        case 'GT':
+                            value = value > right.value;
+                            break;
+                        case 'LT':
+                            value = value < right.value;
+                            break;
+                        case 'GTE':
+                            value = value >= right.value;
+                            break;
+                        case 'LTE':
+                            value = value <= right.value;
+                            break;
+                    }
+                    idx = right.idx;
+                }
+                return { value, idx };
+            }
+
+            parseArithmetic(tokens, idx) {
+                let { value, idx: newIdx } = this.parseTerm(tokens, idx);
+                idx = newIdx;
+                while (idx < tokens.length && ['PLUS', 'MINUS'].includes(tokens[idx].type)) {
+                    const op = tokens[idx].type;
+                    idx++;
+                    const right = this.parseTerm(tokens, idx);
+                    if (op === 'PLUS') {
+                        if (typeof value === 'string' || typeof right.value === 'string') value = String(value) + String(
+                            right.value);
+                        else value = value + right.value;
+                    } else {
+                        value = value - right.value;
+                    }
+                    idx = right.idx;
+                }
+                return { value, idx };
+            }
+
+            parseTerm(tokens, idx) {
+                let { value, idx: newIdx } = this.parseUnary(tokens, idx);
+                idx = newIdx;
+                while (idx < tokens.length && ['MUL', 'DIV', 'MOD', 'FLOORDIV', 'POW'].includes(tokens[idx].type)) {
+                    const op = tokens[idx].type;
+                    idx++;
+                    const right = this.parseUnary(tokens, idx);
+                    switch (op) {
+                        case 'MUL':
+                            value = value * right.value;
+                            break;
+                        case 'DIV':
+                            value = value / right.value;
+                            break;
+                        case 'MOD':
+                            value = value % right.value;
+                            break;
+                        case 'FLOORDIV':
+                            value = Math.floor(value / right.value);
+                            break;
+                        case 'POW':
+                            value = Math.pow(value, right.value);
+                            break;
+                    }
+                    idx = right.idx;
+                }
+                return { value, idx };
+            }
+
+            parseUnary(tokens, idx) {
+                if (idx < tokens.length && tokens[idx].type === 'KEYWORD' && tokens[idx].value === '非') {
+                    idx++;
+                    const result = this.parseUnary(tokens, idx);
+                    return { value: !result.value, idx: result.idx };
+                }
+                if (idx < tokens.length && tokens[idx].type === 'MINUS') {
+                    idx++;
+                    const result = this.parseUnary(tokens, idx);
+                    return { value: -result.value, idx: result.idx };
+                }
+                return this.parsePrimary(tokens, idx);
+            }
+
+            parsePrimary(tokens, idx) {
+                if (idx >= tokens.length) return { value: null, idx };
+                const token = tokens[idx];
+
+                if (token.type === 'NUMBER') return { value: token.value, idx: idx + 1 };
+                if (token.type === 'STRING') return { value: token.value, idx: idx + 1 };
+                if (token.type === 'LITERAL') return { value: token.value, idx: idx + 1 };
+                if (token.type === 'IDENT') {
+                    const name = token.value;
+                    idx++;
+                    // 函数调用
+                    if (idx < tokens.length && tokens[idx].type === 'LPAREN') {
+                        idx++;
+                        const args = [];
+                        while (idx < tokens.length && tokens[idx].type !== 'RPAREN' && tokens[idx].type !== 'EOF') {
+                            const argResult = this.parseExpression(tokens, idx);
+                            args.push(argResult.value);
+                            idx = argResult.idx;
+                            if (idx < tokens.length && tokens[idx].type === 'COMMA') idx++;
+                        }
+                        if (idx < tokens.length && tokens[idx].type === 'RPAREN') idx++;
+                        const result = this.callFunction(name, args);
+                        return { value: result, idx };
+                    }
+                    // 索引访问
+                    if (idx < tokens.length && tokens[idx].type === 'LBRACKET') {
+                        let baseValue = this.getVar(name);
+                        if (baseValue === undefined) baseValue = this.globalScope()[name];
+                        while (idx < tokens.length && tokens[idx].type === 'LBRACKET') {
+                            idx++;
+                            const indexResult = this.parseExpression(tokens, idx);
+                            idx = indexResult.idx;
+                            if (idx < tokens.length && tokens[idx].type === 'RBRACKET') idx++;
+                            if (baseValue !== null && baseValue !== undefined) {
+                                if (typeof baseValue === 'string') baseValue = baseValue[indexResult.value];
+                                else if (Array.isArray(baseValue)) baseValue = baseValue[indexResult.value];
+                                else if (typeof baseValue === 'object') baseValue = baseValue[indexResult.value];
+                            }
+                        }
+                        return { value: baseValue, idx };
+                    }
+                    // 属性访问
+                    if (idx < tokens.length && tokens[idx].type === 'DOT') {
+                        let baseValue = this.getVar(name);
+                        if (baseValue === undefined) baseValue = this.globalScope()[name];
+                        idx++;
+                        if (idx < tokens.length && tokens[idx].type === 'IDENT') {
+                            const prop = tokens[idx].value;
+                            idx++;
+                            if (baseValue && typeof baseValue === 'object' && prop in baseValue) {
+                                baseValue = baseValue[prop];
+                            }
+                            return { value: baseValue, idx };
+                        }
+                    }
+                    const varValue = this.getVar(name);
+                    return { value: varValue !== undefined ? varValue : (this.globalScope()[name] !== undefined ? this
+                            .globalScope()[name] : null), idx };
+                }
+                // 列表字面量
+                if (token.type === 'LBRACKET') {
+                    idx++;
+                    const items = [];
+                    while (idx < tokens.length && tokens[idx].type !== 'RBRACKET' && tokens[idx].type !== 'EOF') {
+                        const itemResult = this.parseExpression(tokens, idx);
+                        items.push(itemResult.value);
+                        idx = itemResult.idx;
+                        if (idx < tokens.length && tokens[idx].type === 'COMMA') idx++;
+                    }
+                    if (idx < tokens.length && tokens[idx].type === 'RBRACKET') idx++;
+                    return { value: items, idx };
+                }
+                // 字典字面量
+                if (token.type === 'LBRACE') {
+                    idx++;
+                    const obj = {};
+                    while (idx < tokens.length && tokens[idx].type !== 'RBRACE' && tokens[idx].type !== 'EOF') {
+                        const keyResult = this.parseExpression(tokens, idx);
+                        idx = keyResult.idx;
+                        if (idx < tokens.length && tokens[idx].type === 'COLON') idx++;
+                        const valResult = this.parseExpression(tokens, idx);
+                        obj[String(keyResult.value)] = valResult.value;
+                        idx = valResult.idx;
+                        if (idx < tokens.length && tokens[idx].type === 'COMMA') idx++;
+                    }
+                    if (idx < tokens.length && tokens[idx].type === 'RBRACE') idx++;
+                    return { value: obj, idx };
+                }
+                // 括号
+                if (token.type === 'LPAREN') {
+                    idx++;
+                    const result = this.parseExpression(tokens, idx);
+                    if (idx < tokens.length && tokens[idx].type === 'RPAREN') idx++;
+                    return { value: result.value, idx: result.idx };
+                }
+                return { value: null, idx: idx + 1 };
+            }
+
+            callFunction(name, args) {
+                // 检查用户定义函数
+                if (name in this.functions) {
+                    const funcDef = this.functions[name];
+                    this.pushScope();
+                    const scope = this.currentScope();
+                    for (let i = 0; i < funcDef.params.length; i++) {
+                        scope[funcDef.params[i]] = i < args.length ? args[i] : null;
+                    }
+                    let result = null;
+                    try {
+                        result = this.executeBlock(funcDef.body);
+                    } catch (returnVal) {
+                        if (returnVal && returnVal.type === 'return') result = returnVal.value;
+                        else throw returnVal;
+                    }
+                    this.popScope();
+                    return result;
+                }
+                // 检查内置函数
+                const global = this.globalScope();
+                if (name in global && typeof global[name] === 'function') {
+                    return global[name](...args);
+                }
+                // 尝试作为JavaScript函数
+                if (typeof window[name] === 'function') {
+                    return window[name](...args);
+                }
+                this.outputFn(`⚠ 未定义的函数: ${name}`, 'error');
+                return null;
+            }
+
+            // 解析并执行代码
+            execute(code) {
+                this.reset();
+                this.initBuiltins();
+                const lines = code.split('\n');
+                // 预处理：计算缩进，构建块结构
+                const processedLines = [];
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i];
+                    const trimmed = line.trimEnd();
+                    if (trimmed.trim() === '' || trimmed.trim().startsWith('#') || trimmed.trim().startsWith('//') ||
+                        trimmed.trim().startsWith('/*')) {
+                        processedLines.push({ text: trimmed, indent: 0, lineNum: i + 1, isEmpty: true });
+                        continue;
+                    }
+                    const indent = line.length - line.trimStart().length;
+                    processedLines.push({ text: trimmed.trim(), indent, lineNum: i + 1, isEmpty: false });
+                }
+                try {
+                    this.executeLines(processedLines, 0, processedLines.length, 0);
+                } catch (e) {
+                    if (e && e.type === 'return') {
+                        // 顶层return
+                    } else if (e && typeof e === 'object' && e.message) {
+                        this.outputFn(`❌ 运行时错误: ${e.message}`, 'error');
+                    } else {
+                        this.outputFn(`❌ 错误: ${String(e)}`, 'error');
+                    }
+                }
+            }
+
+            executeLines(lines, startIdx, endIdx, baseIndent) {
+                let i = startIdx;
+                let result = null;
+                while (i < endIdx) {
+                    const lineInfo = lines[i];
+                    if (lineInfo.isEmpty) { i++; continue; }
+                    if (lineInfo.indent < baseIndent) break; // 块结束
+                    const text = lineInfo.text;
+                    // 找到该块的所有行
+                    let blockEnd = i + 1;
+                    while (blockEnd < endIdx && (lines[blockEnd].isEmpty || lines[blockEnd].indent >= baseIndent + 2)) {
+                        blockEnd++;
+                    }
+                    // 解析语句
+                    const stmtResult = this.parseStatement(text, lines, i + 1, blockEnd, lineInfo.indent, lineInfo.lineNum);
+                    if (stmtResult !== undefined && stmtResult !== null && typeof stmtResult === 'object' && stmtResult
+                        .type === 'return') {
+                        return stmtResult;
+                    }
+                    if (stmtResult !== undefined) result = stmtResult;
+                    i = blockEnd;
+                }
+                return result;
+            }
+
+            executeBlock(blockLines) {
+                // blockLines是字符串数组
+                const processed = [];
+                for (let i = 0; i < blockLines.length; i++) {
+                    const line = blockLines[i];
+                    const trimmed = line.trimEnd();
+                    if (trimmed.trim() === '' || trimmed.trim().startsWith('#') || trimmed.trim().startsWith('//')) {
+                        processed.push({ text: trimmed, indent: 0, lineNum: i + 1, isEmpty: true });
+                        continue;
+                    }
+                    const indent = line.length - line.trimStart().length;
+                    processed.push({ text: trimmed.trim(), indent, lineNum: i + 1, isEmpty: false });
+                }
+                return this.executeLines(processed, 0, processed.length, 0);
+            }
+
+            parseStatement(text, lines, blockStart, blockEnd, currentIndent, lineNum) {
+                if (!text || text.trim() === '') return null;
+                const trimmed = text.trim();
+
+                // 变量赋值：令 x = 5  或  x = 5
+                let assignMatch = null;
+                if (trimmed.startsWith('令 ')) {
+                    assignMatch = trimmed.substring(2).trim();
+                } else if (trimmed.includes('=') && !trimmed.startsWith('若') && !trimmed.startsWith('当') && !trimmed
+                    .startsWith('遍历') && !trimmed.startsWith('重复') && !trimmed.startsWith('函') && !trimmed.startsWith(
+                        '定义')) {
+                    // 检查是否是赋值语句（不是比较）
+                    const eqIdx = trimmed.indexOf('=');
+                    if (eqIdx > 0 && trimmed[eqIdx - 1] !== '=' && trimmed[eqIdx - 1] !== '!' && trimmed[eqIdx - 1] !==
+                        '<' && trimmed[eqIdx - 1] !== '>' && trimmed[eqIdx + 1] !== '=') {
+                        assignMatch = trimmed;
+                    }
+                }
+                if (assignMatch) {
+                    const eqIdx = assignMatch.indexOf('=');
+                    const varName = assignMatch.substring(0, eqIdx).trim();
+                    const exprStr = assignMatch.substring(eqIdx + 1).trim();
+                    if (varName && this.isValidIdent(varName)) {
+                        const tokens = this.tokenize(exprStr);
+                        const exprResult = this.parseExpression(tokens, 0);
+                        this.setVar(varName, exprResult.value);
+                        return exprResult.value;
+                    }
+                }
+
+                // 打印语句：打印(...) 或 显(...)
+                const printMatch = trimmed.match(/^(打印|显|输出)\((.+)\)$/);
+                if (printMatch) {
+                    const tokens = this.tokenize(printMatch[2]);
+                    const exprResult = this.parseExpression(tokens, 0);
+                    this.outputFn(String(exprResult.value), 'normal');
+                    return exprResult.value;
+                }
+
+                // 如果语句：若 条件 则 / 若 条件 那么
+                const ifMatch = trimmed.match(/^若\s+(.+?)\s+(则|那么)$/);
+                if (ifMatch) {
+                    const condTokens = this.tokenize(ifMatch[1]);
+                    const condResult = this.parseExpression(condTokens, 0);
+                    const condition = condResult.value;
+                    // 找到else分支
+                    let elseStart = -1;
+                    let endBlock = blockEnd;
+                    for (let j = blockStart; j < blockEnd; j++) {
+                        if (!lines[j].isEmpty && lines[j].indent === currentIndent && (lines[j].text === '否则' || lines[j]
+                                .text === '否则若')) {
+                            elseStart = j;
+                            break;
+                        }
+                        if (!lines[j].isEmpty && lines[j].indent === currentIndent && lines[j].text === '终') {
+                            endBlock = j;
+                            break;
+                        }
+                    }
+                    if (condition) {
+                        const thenEnd = elseStart > 0 ? elseStart : endBlock;
+                        return this.executeLines(lines, blockStart, thenEnd, currentIndent + 2);
+                    } else if (elseStart > 0) {
+                        const elseText = lines[elseStart].text;
+                        if (elseText === '否则若') {
+                            // 解析else if条件
+                            const elifMatch = elseText.match(/^否则若\s+(.+?)\s+(则|那么)$/);
+                            if (elifMatch) {
+                                const elifCondTokens = this.tokenize(elifMatch[1]);
+                                const elifCondResult = this.parseExpression(elifCondTokens, 0);
+                                if (elifCondResult.value) {
+                                    return this.executeLines(lines, elseStart + 1, endBlock, currentIndent + 2);
+                                }
+                            }
+                        } else {
+                            return this.executeLines(lines, elseStart + 1, endBlock, currentIndent + 2);
+                        }
+                    }
+                    return null;
+                }
+
+                // 否则语句（单独处理）
+                if (trimmed === '否则' || trimmed.startsWith('否则若')) {
+                    // 已在if中处理
+                    return null;
+                }
+                if (trimmed === '终') {
+                    return null;
+                }
+
+                // 当循环：当 条件 循
+                const whileMatch = trimmed.match(/^当\s+(.+?)\s+循$/);
+                if (whileMatch) {
+                    let lastResult = null;
+                    let maxIter = 10000;
+                    while (maxIter-- > 0) {
+                        const condTokens = this.tokenize(whileMatch[1]);
+                        const condResult = this.parseExpression(condTokens, 0);
+                        if (!condResult.value) break;
+                        try {
+                            lastResult = this.executeLines(lines, blockStart, blockEnd, currentIndent + 2);
+                        } catch (e) {
+                            if (e && e.type === 'break') break;
+                            if (e && e.type === 'return') throw e;
+                            throw e;
+                        }
+                    }
+                    if (maxIter <= 0) this.outputFn('⚠ 循环次数超过上限，已强制终止', 'warn');
+                    return lastResult;
+                }
+
+                // 重复循环：重复 n 次
+                const repeatMatch = trimmed.match(/^重复\s+(.+?)\s+次$/);
+                if (repeatMatch) {
+                    const tokens = this.tokenize(repeatMatch[1]);
+                    const exprResult = this.parseExpression(tokens, 0);
+                    const count = Math.max(0, Math.min(parseInt(exprResult.value) || 0, 100000));
+                    let lastResult = null;
+                    for (let iter = 0; iter < count; iter++) {
+                        this.setVarLocal('索引', iter);
+                        this.setVarLocal('当前次数', iter + 1);
+                        try {
+                            lastResult = this.executeLines(lines, blockStart, blockEnd, currentIndent + 2);
+                        } catch (e) {
+                            if (e && e.type === 'break') break;
+                            if (e && e.type === 'return') throw e;
+                            throw e;
+                        }
+                    }
+                    return lastResult;
+                }
+
+                // 遍历循环：遍历 变量 于 列表 / 对于 变量 在 列表 中
+                const forMatch = trimmed.match(/^(遍历|对于)\s+(.+?)\s+(于|在)\s+(.+?)\s*(中)?$/);
+                if (forMatch) {
+                    const varName = forMatch[2].trim();
+                    const iterableExpr = forMatch[4].trim();
+                    const tokens = this.tokenize(iterableExpr);
+                    const exprResult = this.parseExpression(tokens, 0);
+                    const iterable = exprResult.value;
+                    let lastResult = null;
+                    if (Array.isArray(iterable)) {
+                        for (let idx = 0; idx < iterable.length; idx++) {
+                            this.setVarLocal(varName, iterable[idx]);
+                            this.setVarLocal('索引', idx);
+                            try {
+                                lastResult = this.executeLines(lines, blockStart, blockEnd, currentIndent + 2);
+                            } catch (e) {
+                                if (e && e.type === 'break') break;
+                                if (e && e.type === 'return') throw e;
+                                throw e;
+                            }
+                        }
+                    } else if (typeof iterable === 'string') {
+                        for (let idx = 0; idx < iterable.length; idx++) {
+                            this.setVarLocal(varName, iterable[idx]);
+                            this.setVarLocal('索引', idx);
+                            try {
+                                lastResult = this.executeLines(lines, blockStart, blockEnd, currentIndent + 2);
+                            } catch (e) {
+                                if (e && e.type === 'break') break;
+                                if (e && e.type === 'return') throw e;
+                                throw e;
+                            }
+                        }
+                    } else if (typeof iterable === 'object' && iterable !== null) {
+                        for (const [k, v] of Object.entries(iterable)) {
+                            this.setVarLocal(varName, v);
+                            this.setVarLocal('键', k);
+                            try {
+                                lastResult = this.executeLines(lines, blockStart, blockEnd, currentIndent + 2);
+                            } catch (e) {
+                                if (e && e.type === 'break') break;
+                                if (e && e.type === 'return') throw e;
+                                throw e;
+                            }
+                        }
+                    }
+                    return lastResult;
+                }
+
+                // 函数定义：函 函数名(参数) 始 / 定义 函数 函数名(参数)
+                const funcMatch = trimmed.match(/^(函|定义\s+函数)\s+(.+?)\((.*?)\)\s*(始)?$/);
+                if (funcMatch) {
+                    const funcName = funcMatch[2].trim();
+                    const paramsStr = funcMatch[3].trim();
+                    const params = paramsStr ? paramsStr.split(',').map(p => p.trim()).filter(p => p) : [];
+                    // 收集函数体
+                    const bodyLines = [];
+                    for (let j = blockStart; j < blockEnd; j++) {
+                        if (!lines[j].isEmpty && lines[j].indent <= currentIndent && (lines[j].text === '终' || lines[j]
+                                .text === '结束' || lines[j].text === '结束函数')) {
+                            blockEnd = j;
+                            break;
+                        }
+                        bodyLines.push(lines[j].text);
+                    }
+                    this.functions[funcName] = { params, body: bodyLines };
+                    return null;
+                }
+
+                // 返回语句
+                const returnMatch = trimmed.match(/^(返|返回)\s*(.*)$/);
+                if (returnMatch) {
+                    const exprStr = returnMatch[2].trim();
+                    let value = null;
+                    if (exprStr) {
+                        const tokens = this.tokenize(exprStr);
+                        const exprResult = this.parseExpression(tokens, 0);
+                        value = exprResult.value;
+                    }
+                    throw { type: 'return', value };
+                }
+
+                // 跳出循环
+                if (trimmed === '跳出' || trimmed === '中断') {
+                    throw { type: 'break' };
+                }
+                // 继续循环
+                if (trimmed === '继续') {
+                    throw { type: 'continue' };
+                }
+
+                // 导入语句
+                const importMatch = trimmed.match(/^导入\s+"(.+)"$/);
+                if (importMatch) {
+                    const moduleName = importMatch[1];
+                    this.outputFn(`📦 已导入模块: ${moduleName}`, 'info');
+                    return null;
+                }
+
+                // 尝试作为表达式求值
+                const tokens = this.tokenize(trimmed);
+                if (tokens.length > 1 || (tokens.length === 1 && tokens[0].type !== 'EOF')) {
+                    const exprResult = this.parseExpression(tokens, 0);
+                    return exprResult.value;
+                }
+
+                return null;
+            }
+
+            isValidIdent(name) {
+                if (!name || name.length === 0) return false;
+                const first = name[0];
+                if (first >= '0' && first <= '9') return false;
+                for (const ch of name) {
+                    if (!this.isIdentChar(ch)) return false;
+                }
+                return true;
+            }
+        }
+
+        // ==================== UI逻辑 ====================
+        const codeEditor = document.getElementById('codeEditor');
+        const lineNumbers = document.getElementById('lineNumbers');
+        const outputContent = document.getElementById('outputContent');
+        const resizeHandle = document.getElementById('resizeHandle');
+        const outputPanel = document.getElementById('outputPanel');
+        const editorPanel = document.getElementById('editorPanel');
+
+        function updateLineNumbers() {
+            const lines = codeEditor.value.split('\n');
+            const count = Math.max(lines.length, 1);
+            let html = '';
+            for (let i = 1; i <= count; i++) {
+                html += `<span>${i}</span>`;
+            }
+            lineNumbers.innerHTML = html;
+            // 同步滚动
+            lineNumbers.scrollTop = codeEditor.scrollTop;
+        }
+
+        codeEditor.addEventListener('input', updateLineNumbers);
+        codeEditor.addEventListener('scroll', () => {
+            lineNumbers.scrollTop = codeEditor.scrollTop;
+        });
+        codeEditor.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'Enter') {
+                e.preventDefault();
+                executeCode();
+            }
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                const start = codeEditor.selectionStart;
+                const end = codeEditor.selectionEnd;
+                const before = codeEditor.value.substring(0, start);
+                const after = codeEditor.value.substring(end);
+                if (start === end) {
+                    codeEditor.value = before + '    ' + after;
+                    codeEditor.selectionStart = codeEditor.selectionEnd = start + 4;
+                } else {
+                    const selected = codeEditor.value.substring(start, end);
+                    const lines = selected.split('\n');
+                    const indented = lines.map(l => '    ' + l).join('\n');
+                    codeEditor.value = before + indented + after;
+                    codeEditor.selectionStart = start;
+                    codeEditor.selectionEnd = start + indented.length;
+                }
+                updateLineNumbers();
+            }
+        });
+
+        const interpreter = new MingYuInterpreter((msg, type) => {
+            const div = document.createElement('div');
+            div.className = 'output-line';
+            if (type === 'error') div.classList.add('error-line');
+            else if (type === 'success') div.classList.add('success-line');
+            else if (type === 'info') div.classList.add('info-line');
+            else if (type === 'warn') div.classList.add('warn-line');
+            div.textContent = msg;
+            outputContent.appendChild(div);
+            outputContent.scrollTop = outputContent.scrollHeight;
+        });
+
+        function executeCode() {
+            const code = codeEditor.value;
+            if (!code.trim()) {
+                const div = document.createElement('div');
+                div.className = 'output-line warn-line';
+                div.textContent = '⚠ 请先输入代码';
+                outputContent.appendChild(div);
+                outputContent.scrollTop = outputContent.scrollHeight;
+                return;
+            }
+            const divider = document.createElement('div');
+            divider.className = 'output-line info-line';
+            divider.textContent = '─'.repeat(40) + ' 执行开始 ' + '─'.repeat(40);
+            outputContent.appendChild(divider);
+            const startTime = performance.now();
+            interpreter.reset();
+            interpreter.initBuiltins();
+            interpreter.execute(code);
+            const endTime = performance.now();
+            const timeDiv = document.createElement('div');
+            timeDiv.className = 'output-line success-line';
+            timeDiv.textContent = `✅ 执行完成 | 耗时: ${(endTime - startTime).toFixed(2)}ms`;
+            outputContent.appendChild(timeDiv);
+            const endDivider = document.createElement('div');
+            endDivider.className = 'output-line info-line';
+            endDivider.textContent = '─'.repeat(95);
+            outputContent.appendChild(endDivider);
+            outputContent.scrollTop = outputContent.scrollHeight;
+            updateStatus('就绪');
+        }
+
+        function clearOutput() {
+            outputContent.innerHTML = '';
+            const div = document.createElement('div');
+            div.className = 'info-line';
+            div.textContent = '✨ 输出已清空';
+            outputContent.appendChild(div);
+        }
+
+        function updateStatus(text) {
+            const statusEl = document.querySelector('.status');
+            if (statusEl) {
+                statusEl.innerHTML = `<span class="status-dot"></span> ${text}`;
+            }
+        }
+
+        function loadExample(type) {
+            let code = '';
+            if (type === 'hello') {
+                code = `# 明语 - Hello World 示例
+        打印("你好，世界！")
+        显("欢迎使用明语编程语言 🎉")
+
+        # 变量赋值
+        令 姓名 = "小明"
+        令 年龄 = 25
+        令 身高 = 1.75
+
+        打印("姓名:", 姓名)
+        打印("年龄:", 年龄)
+        打印("身高:", 身高)
+
+        # 条件判断
+        若 年龄 >= 18 则
+            打印(姓名 + " 是成年人")
+        否则
+            打印(姓名 + " 是未成年人")
+        终
+
+        # 列表操作
+        令 水果列表 = ["苹果", "香蕉", "橘子", "葡萄"]
+        打印("水果列表:", 水果列表)
+        打印("列表长度:", 长度(水果列表))
+        追加(水果列表, "西瓜")
+        打印("追加后:", 水果列表)
+
+        # 字典
+        令 个人信息 = {"姓名": 姓名, "年龄": 年龄, "城市": "杭州"}
+        打印("个人信息:", 转JSON(个人信息))`;
+            } else if (type === 'advanced') {
+                code = `# 明语 - 进阶示例
+        # 函数定义
+        函 计算阶乘(n) 始
+            若 n <= 1 则
+                返 1
+            终
+            返 n * 计算阶乘(n - 1)
+        终
+
+        打印("5的阶乘:", 计算阶乘(5))
+        打印("10的阶乘:", 计算阶乘(10))
+
+        # 循环 - 重复
+        令 总和 = 0
+        重复 100 次
+            令 总和 = 总和 + 当前次数
+        终
+        打印("1到100的和:", 总和)
+
+        # 遍历列表
+        令 数字列表 = 范围(1, 11)
+        令 平方列表 = []
+        遍历 数 于 数字列表
+            追加(平方列表, 数 * 数)
+        终
+        打印("1-10的平方:", 平方列表)
+
+        # 字符串操作
+        令 文本 = "  你好，明语编程语言  "
+        打印("原始:", "[" + 文本 + "]")
+        打印("去除空格:", "[" + 去除空格(文本) + "]")
+        打印("大写:", 大写(去除空格(文本)))
+        打印("反转:", 反转(去除空格(文本)))
+
+        # 字典遍历
+        令 成绩表 = {"语文": 95, "数学": 88, "英语": 92}
+        遍历 分数 于 成绩表
+            打印("科目:", 键, "→ 分数:", 分数)
+        终`;
+            } else if (type === 'algorithm') {
+                code = `# 明语 - 算法示例
+        # 冒泡排序
+        函 冒泡排序(列表) 始
+            令 n = 长度(列表)
+            遍历 i 于 范围(n)
+                遍历 j 于 范围(n - i - 1)
+                    若 列表[j] > 列表[j + 1] 则
+                        令 临时 = 列表[j]
+                        令 列表[j] = 列表[j + 1]
+                        令 列表[j + 1] = 临时
+                    终
+                终
+            终
+            返 列表
+        终
+
+        # 斐波那契数列
+        函 斐波那契(n) 始
+            若 n <= 1 则
+                返 n
+            终
+            令 a = 0
+            令 b = 1
+            重复 n - 1 次
+                令 临时 = a + b
+                令 a = b
+                令 b = 临时
+            终
+            返 b
+        终
+
+        # 测试排序
+        令 乱序列表 = [64, 34, 25, 12, 22, 11, 90]
+        打印("原始列表:", 乱序列表)
+        令 排序后 = 冒泡排序(乱序列表)
+        打印("排序后:", 排序后)
+
+        # 测试斐波那契
+        打印("斐波那契数列前10项:")
+        重复 10 次
+            令 idx = 当前次数 - 1
+            打印("F(" + 字符串(idx) + ") = " + 字符串(斐波那契(idx)))
+        终
+
+        # 素数判断
+        函 是素数(n) 始
+            若 n < 2 则 返 假 终
+            遍历 i 于 范围(2, 取整(平方根(n)) + 1)
+                若 n % i == 0 则 返 假 终
+            终
+            返 真
+        终
+
+        打印("1-50之间的素数:")
+        遍历 数 于 范围(2, 51)
+            若 是素数(数) 则
+                打印(数)
+            终
+        终`;
+            }
+            codeEditor.value = code;
+            updateLineNumbers();
+            clearOutput();
+            const div = document.createElement('div');
+            div.className = 'output-line info-line';
+            div.textContent = '📄 示例代码已加载，点击「运行」执行';
+            outputContent.appendChild(div);
+        }
+
+        // 分隔条拖动
+        let isResizing = false;
+        resizeHandle.addEventListener('mousedown', (e) => {
+            isResizing = true;
+            resizeHandle.classList.add('active');
+            document.body.style.cursor = 'col-resize';
+            document.body.style.userSelect = 'none';
+            e.preventDefault();
+        });
+        document.addEventListener('mousemove', (e) => {
+            if (!isResizing) return;
+            const mainRect = document.querySelector('.main-container').getBoundingClientRect();
+            const editorWidth = e.clientX - mainRect.left;
+            const totalWidth = mainRect.width;
+            const minEditor = 280;
+            const maxEditor = totalWidth - 200;
+            const clampedEditor = Math.max(minEditor, Math.min(maxEditor, editorWidth));
+            const outputWidth = totalWidth - clampedEditor - 6;
+            editorPanel.style.flex = 'none';
+            editorPanel.style.width = clampedEditor + 'px';
+            outputPanel.style.width = outputWidth + 'px';
+            outputPanel.style.minWidth = '200px';
+            outputPanel.style.maxWidth = 'none';
+        });
+        document.addEventListener('mouseup', () => {
+            if (isResizing) {
+                isResizing = false;
+                resizeHandle.classList.remove('active');
+                document.body.style.cursor = '';
+                document.body.style.userSelect = '';
+            }
+        });
+
+        // 主题切换
+        let darkTheme = true;
+
+        function toggleTheme() {
+            darkTheme = !darkTheme;
+            const root = document.documentElement;
+            if (darkTheme) {
+                root.style.setProperty('--bg', '#1a1a2e');
+                root.style.setProperty('--panel-bg', '#16213e');
+                root.style.setProperty('--editor-bg', '#0f0f1a');
+                root.style.setProperty('--text', '#e0e0e0');
+                root.style.setProperty('--output-bg', '#0a0a14');
+                root.style.setProperty('--border', '#2a2a4a');
+                root.style.setProperty('--button-bg', '#2a2a4a');
+                root.style.setProperty('--line-num', '#3a3a5a');
+            } else {
+                root.style.setProperty('--bg', '#f5f5f5');
+                root.style.setProperty('--panel-bg', '#ffffff');
+                root.style.setProperty('--editor-bg', '#fafafa');
+                root.style.setProperty('--text', '#333333');
+                root.style.setProperty('--output-bg', '#f0f0f0');
+                root.style.setProperty('--border', '#dddddd');
+                root.style.setProperty('--button-bg', '#e8e8e8');
+                root.style.setProperty('--line-num', '#cccccc');
+            }
+        }
+
+        // 初始化
+        updateLineNumbers();
+        loadExample('hello');
+
+        // 响应式检测
+        function checkResponsive() {
+            if (window.innerWidth < 768) {
+                resizeHandle.style.cursor = 'row-resize';
+            } else {
+                resizeHandle.style.cursor = 'col-resize';
+            }
+        }
+        window.addEventListener('resize', checkResponsive);
+        checkResponsive();
+
+        console.log('🌟 明语中文编程环境已就绪');
+        console.log('  📝 支持语法: 变量赋值 | 条件判断 | 循环 | 函数 | 列表 | 字典');
+        console.log('  ⌨  快捷键: Ctrl+Enter 运行代码');
+        console.log('  💡 关键字: 若/则/否则/终 | 当/循 | 重复/次 | 遍历/于 | 函/返 | 令');
+        console.log('  🎨 内置函数: 打印 长度 类型 范围 追加 弹出 排序 反转 合并 等50+函数');
+    </script>
+</body>
+</html>
